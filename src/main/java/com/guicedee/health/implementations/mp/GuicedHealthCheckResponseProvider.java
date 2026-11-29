@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Custom implementation of {@link HealthCheckResponseProvider} for GuicedEE.
+ * Custom implementation of {@link HealthCheckResponseProvider} for Guiced.
  *
  * <p>This provider is used by the MicroProfile Health API to create {@link HealthCheckResponseBuilder} instances.
  * It is registered as a service provider via {@code module-info.java} and {@code META-INF/services}.
@@ -33,7 +33,7 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
     }
 
     /**
-     * Custom implementation of {@link HealthCheckResponseBuilder} for GuicedEE.
+     * Custom implementation of {@link HealthCheckResponseBuilder} for Guiced.
      */
     public static class GuicedHealthCheckResponseBuilder extends HealthCheckResponseBuilder {
         /**
@@ -133,7 +133,7 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
     }
 
     /**
-     * Custom implementation of {@link HealthCheckResponse} for GuicedEE.
+     * Custom implementation of {@link HealthCheckResponse} for Guiced.
      */
     public static class GuicedHealthCheckResponse extends HealthCheckResponse {
         /**

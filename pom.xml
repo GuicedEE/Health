@@ -10,8 +10,8 @@
     <artifactId>health</artifactId>
     <packaging>jar</packaging>
     <version>2.7.0-SNAPSHOT</version>
-    <name>GuicedEE Health</name>
-    <description>MicroProfile Health for GuicedEE</description>
+    <name>Guiced Health</name>
+    <description>MicroProfile Health for Guiced</description>
     <url>https://guicedee.com</url>
     <licenses>
         <license>

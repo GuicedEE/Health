@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Annotation to configure Health Checks for GuicedEE.
+ * Annotation to configure Health Checks for Guiced.
  *
  * <p>This annotation can be placed on a configuration class or a package to customize the health check
  * behavior and the HTTP endpoints where health information is exposed.

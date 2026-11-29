@@ -23,9 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Handles the lifecycle and registration of health checks in GuicedEE.
+ * Handles the lifecycle and registration of health checks in Guiced.
  *
- * <p>This class implements multiple GuicedEE lifecycle interfaces:</p>
+ * <p>This class implements multiple Guiced lifecycle interfaces:</p>
  * <ul>
  *     <li>{@link IGuicePreStartup}: Initializes Vert.x {@link HealthChecks} instances and scans for {@link HealthCheck} implementations.</li>
  *     <li>{@link IGuicePostStartup}: Instantiates health checks via Guice and registers them with Vert.x health check instances.</li>

@@ -1,5 +1,5 @@
 /**
- * The GuicedEE Health module provides integration between Vert.x Health Checks and the MicroProfile Health API.
+ * The Guiced Health module provides integration between Vert.x Health Checks and the MicroProfile Health API.
  *
  * <p>It automatically scans for classes implementing {@link org.eclipse.microprofile.health.HealthCheck} and
  * registers them with Vert.x {@link io.vertx.ext.healthchecks.HealthChecks} instances.</p>

@@ -1,4 +1,4 @@
-# GuicedEE Health
+# Guiced Health
 
 [![Build](https://github.com/GuicedEE/Health/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/GuicedHealth/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/guiced.net/health)](https://central.sonatype.com/artifact/guiced.net/health)
@@ -8,7 +8,7 @@
 ![Guice 7](https://img.shields.io/badge/Guice-7%2B-green)
 ![Vert.X 5](https://img.shields.io/badge/Vert.x-5%2B-green)
 
-Seamless **MicroProfile Health** integration for [GuicedEE](https://github.com/GuicedEE) applications using **Vert.x 5 Health Checks**.
+Seamless **MicroProfile Health** integration for [Guiced](https://github.com/GuicedEE) applications using **Vert.x 5 Health Checks**.
 Annotate your classes with standard `@Liveness`, `@Readiness`, and `@Startup` — health checks are discovered at startup via ClassGraph, registered with Vert.x `HealthChecks`, and exposed as JSON endpoints on the Vert.x Web `RouterConfig` automatically.
 
 Built on [Vert.x Health Checks](https://vertx.io/docs/vertx-health-check/java/) · [MicroProfile Health](https://github.com/eclipse/microprofile-health) · [Google Guice](https://github.com/google/guice) · JPMS module `com.guicedee.health` · Java 25+
@@ -64,7 +64,7 @@ public class DatabaseLiveness implements HealthCheck {
 }
 ```
 
-**Step 2** — Bootstrap GuicedEE (health endpoints are registered automatically):
+**Step 2** — Bootstrap Guiced (health endpoints are registered automatically):
 
 ```java
 IGuiceContext.registerModuleForScanning.add("my.app");
@@ -326,7 +326,7 @@ When no `HealthCheck` implementations are found on the classpath, four placehold
 ```mermaid
 flowchart LR
     com_guicedee_health["com.guicedee.health"]
-    com_guicedee_health --> com_guicedee_guicedinjection["com.guicedee.guicedinjection<br/>GuicedEE runtime — scanning, Guice, lifecycle"]
+    com_guicedee_health --> com_guicedee_guicedinjection["com.guicedee.guicedinjection<br/>Guiced runtime — scanning, Guice, lifecycle"]
     com_guicedee_health --> com_guicedee_vertx_web["com.guicedee.vertx.web<br/>Vert.x Web — Router, route mounting"]
     com_guicedee_health --> io_vertx_healthcheck["io.vertx.healthcheck<br/>Vert.x Health Checks — HealthChecks, HealthCheckHandler"]
     com_guicedee_health --> io_vertx_web["io.vertx.web<br/>Vert.x Web — Router integration"]
