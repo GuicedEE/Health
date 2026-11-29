@@ -26,7 +26,7 @@ Built on [Vert.x Health Checks](https://vertx.io/docs/vertx-health-check/java/) 
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:health:2.6.0")
+implementation("guiced.net:health:2.7.0-SNAPSHOT")
 ```
 </details>
 
