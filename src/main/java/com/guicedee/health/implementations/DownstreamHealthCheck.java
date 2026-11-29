@@ -15,39 +15,33 @@ import java.util.Map;
  * Enable via environment variable: HEALTH_DOWNSTREAM_ENABLED=true
  */
 @Readiness
-public class DownstreamHealthCheck implements HealthCheck
-{
+public class DownstreamHealthCheck implements HealthCheck {
     private static final String ENV_ENABLED = "HEALTH_DOWNSTREAM_ENABLED";
     private static final String SERVICE_REGISTRY_CLASS = "com.guicedee.service.registry.ServiceRegistry";
     private static final String SERVICE_ENTRY_CLASS = "com.guicedee.service.registry.ServiceEntry";
 
     @Override
-    public HealthCheckResponse call()
-    {
+    public HealthCheckResponse call() {
         HealthCheckResponseBuilder builder = HealthCheckResponse.named("downstream-services");
 
         // Check if enabled
         String enabled = System.getenv(ENV_ENABLED);
-        if (enabled == null)
-        {
+        if (enabled == null) {
             enabled = System.getProperty(ENV_ENABLED, "true");
         }
-        if (!"true".equalsIgnoreCase(enabled))
-        {
+        if (!"true".equalsIgnoreCase(enabled)) {
             return builder.up().withData("status", "disabled").build();
         }
 
         // Check if service-registry is available
-        try
-        {
+        try {
             Class<?> registryClass = Class.forName(SERVICE_REGISTRY_CLASS);
             Method allMethod = registryClass.getMethod("all");
 
             @SuppressWarnings("unchecked")
             Map<String, Object> services = (Map<String, Object>) allMethod.invoke(null);
 
-            if (services == null || services.isEmpty())
-            {
+            if (services == null || services.isEmpty()) {
                 return builder.up().withData("services", "none registered").build();
             }
 
@@ -55,8 +49,7 @@ public class DownstreamHealthCheck implements HealthCheck
             int upCount = 0;
             int downCount = 0;
 
-            for (Map.Entry<String, Object> entry : services.entrySet())
-            {
+            for (Map.Entry<String, Object> entry : services.entrySet()) {
                 String serviceName = entry.getKey();
                 Object serviceEntry = entry.getValue();
 
@@ -70,12 +63,9 @@ public class DownstreamHealthCheck implements HealthCheck
 
                 builder.withData(serviceName, status != null ? status.toString() : "UNKNOWN");
 
-                if (healthy)
-                {
+                if (healthy) {
                     upCount++;
-                }
-                else
-                {
+                } else {
                     downCount++;
                     allHealthy = false;
                 }
@@ -85,26 +75,20 @@ public class DownstreamHealthCheck implements HealthCheck
             builder.withData("up", String.valueOf(upCount));
             builder.withData("down", String.valueOf(downCount));
 
-            if (allHealthy)
-            {
+            if (allHealthy) {
                 builder.up();
-            }
-            else
-            {
+            } else {
                 builder.down();
             }
-        }
-        catch (ClassNotFoundException e)
-        {
+        } catch (ClassNotFoundException e) {
             // Service registry not on classpath — skip silently
-            return builder.up().withData("status", "service-registry not available").build();
-        }
-        catch (Exception e)
-        {
+            return builder.up()
+                    .withData("status", "service-registry not available")
+                    .build();
+        } catch (Exception e) {
             return builder.down().withData("error", e.getMessage()).build();
         }
 
         return builder.build();
     }
 }
-

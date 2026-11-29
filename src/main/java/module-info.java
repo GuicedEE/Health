@@ -17,20 +17,30 @@ module com.guicedee.health {
     requires transitive io.vertx.healthcheck;
     requires transitive io.vertx.web;
     requires transitive com.guicedee.modules.services.health;
-
     requires com.guicedee.vertx.web;
-
     requires static com.guicedee.service.registry;
 
     exports com.guicedee.health;
 
-    opens com.guicedee.health to com.google.guice, com.guicedee.client, com.guicedee.guicedinjection;
-    opens com.guicedee.health.implementations to com.google.guice, com.guicedee.client, com.guicedee.guicedinjection;
+    opens com.guicedee.health to
+            com.google.guice,
+            com.guicedee.client,
+            com.guicedee.guicedinjection;
+    opens com.guicedee.health.implementations to
+            com.google.guice,
+            com.guicedee.client,
+            com.guicedee.guicedinjection;
+
     exports com.guicedee.health.implementations;
 
-    provides com.guicedee.client.services.lifecycle.IGuiceModule with com.guicedee.health.implementations.HealthModule;
-    provides com.guicedee.client.services.lifecycle.IGuicePreStartup with com.guicedee.health.implementations.HealthPreStartup;
-    provides com.guicedee.client.services.lifecycle.IGuicePostStartup with com.guicedee.health.implementations.HealthPreStartup;
-    provides com.guicedee.vertx.web.spi.VertxRouterConfigurator with com.guicedee.health.implementations.HealthRouterConfigurator;
-    provides org.eclipse.microprofile.health.spi.HealthCheckResponseProvider with com.guicedee.health.implementations.mp.GuicedHealthCheckResponseProvider;
+    provides com.guicedee.client.services.lifecycle.IGuiceModule with
+            com.guicedee.health.implementations.HealthModule;
+    provides com.guicedee.client.services.lifecycle.IGuicePreStartup with
+            com.guicedee.health.implementations.HealthPreStartup;
+    provides com.guicedee.client.services.lifecycle.IGuicePostStartup with
+            com.guicedee.health.implementations.HealthPreStartup;
+    provides com.guicedee.vertx.web.spi.VertxRouterConfigurator with
+            com.guicedee.health.implementations.HealthRouterConfigurator;
+    provides org.eclipse.microprofile.health.spi.HealthCheckResponseProvider with
+            com.guicedee.health.implementations.mp.GuicedHealthCheckResponseProvider;
 }

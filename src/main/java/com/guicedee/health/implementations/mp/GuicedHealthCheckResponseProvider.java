@@ -19,8 +19,7 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
     /**
      * Creates a new {@link GuicedHealthCheckResponseProvider}.
      */
-    public GuicedHealthCheckResponseProvider() {
-    }
+    public GuicedHealthCheckResponseProvider() {}
 
     /**
      * Creates a new instance of {@link GuicedHealthCheckResponseBuilder}.
@@ -52,8 +51,7 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
         /**
          * Creates a new {@link GuicedHealthCheckResponseBuilder}.
          */
-        public GuicedHealthCheckResponseBuilder() {
-        }
+        public GuicedHealthCheckResponseBuilder() {}
 
         /**
          * {@inheritDoc}

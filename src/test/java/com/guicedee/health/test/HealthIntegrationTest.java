@@ -23,32 +23,30 @@ public class HealthIntegrationTest {
     @Test
     public void testHealthCheckRegistration() throws InterruptedException, ExecutionException, TimeoutException {
         IGuiceContext.instance().inject();
-        
+
         // Ensure HealthPreStartup is initialized if it hasn't been already
         HealthChecks hc = HealthPreStartup.getHealthChecks();
-        
+
         // Wait a bit for postLoad to finish
         Thread.sleep(2000);
-        
+
         HealthChecks healthChecks = IGuiceContext.get(HealthChecks.class);
         Assertions.assertNotNull(healthChecks);
 
         CompletableFuture<io.vertx.ext.healthchecks.CheckResult> future = new CompletableFuture<>();
-        healthChecks.checkStatus()
-                .onSuccess(future::complete)
-                .onFailure(future::completeExceptionally);
+        healthChecks.checkStatus().onSuccess(future::complete).onFailure(future::completeExceptionally);
 
         io.vertx.ext.healthchecks.CheckResult result = future.get(5, TimeUnit.SECONDS);
         Assertions.assertNotNull(result);
         System.out.println("[DEBUG_LOG] Result: " + result.toJson().encodePrettily());
-        
+
         Assertions.assertTrue(result.getUp());
-        
+
         // Check for our custom health checks
         boolean livenessFound = result.toJson().getJsonArray("checks").stream()
                 .map(o -> (io.vertx.core.json.JsonObject) o)
                 .anyMatch(j -> j.getString("id").equals(MockLivenessCheck.class.getName()));
-        
+
         Assertions.assertTrue(livenessFound, "MockLivenessCheck not found in health checks");
 
         boolean readinessFound = result.toJson().getJsonArray("checks").stream()
@@ -67,7 +65,7 @@ public class HealthIntegrationTest {
     @Test
     public void testSpecificHealthChecks() throws InterruptedException, ExecutionException, TimeoutException {
         IGuiceContext.instance().inject();
-        
+
         // Wait a bit for postLoad to finish
         Thread.sleep(2000);
 
@@ -115,22 +113,22 @@ public class HealthIntegrationTest {
     @Test
     public void testDownHealthCheck() throws InterruptedException, ExecutionException, TimeoutException {
         IGuiceContext.instance().inject();
-        
+
         HealthChecks healthChecks = IGuiceContext.get(HealthChecks.class);
-        
+
         // Register a DOWN check manually for testing
         healthChecks.register("down-check", promise -> promise.complete(io.vertx.ext.healthchecks.Status.KO()));
-        
+
         CompletableFuture<io.vertx.ext.healthchecks.CheckResult> future = new CompletableFuture<>();
         healthChecks.checkStatus().onSuccess(future::complete).onFailure(future::completeExceptionally);
         io.vertx.ext.healthchecks.CheckResult result = future.get(5, TimeUnit.SECONDS);
-        
+
         Assertions.assertFalse(result.getUp());
         boolean foundDown = result.toJson().getJsonArray("checks").stream()
                 .map(o -> (io.vertx.core.json.JsonObject) o)
                 .anyMatch(j -> "down-check".equals(j.getString("id")) && "DOWN".equals(j.getString("status")));
         Assertions.assertTrue(foundDown);
-        
+
         // Unregister it to clean up
         healthChecks.unregister("down-check");
     }
@@ -147,7 +145,8 @@ public class HealthIntegrationTest {
         boolean foundWithData = result.toJson().getJsonArray("checks").stream()
                 .map(o -> (io.vertx.core.json.JsonObject) o)
                 .filter(j -> j.getString("id").equals(MockCheckWithData.class.getName()))
-                .anyMatch(j -> j.getJsonObject("data") != null && "value".equals(j.getJsonObject("data").getString("key")));
+                .anyMatch(j -> j.getJsonObject("data") != null
+                        && "value".equals(j.getJsonObject("data").getString("key")));
 
         Assertions.assertTrue(foundWithData, "MockCheckWithData not found or missing metadata");
     }
@@ -155,14 +154,15 @@ public class HealthIntegrationTest {
     @Test
     public void testDefaultHealthChecks() throws InterruptedException, ExecutionException, TimeoutException {
         IGuiceContext.instance().inject();
-        
+
         HealthChecks healthChecks = IGuiceContext.get(HealthChecks.class);
-        
+
         CompletableFuture<io.vertx.ext.healthchecks.CheckResult> future = new CompletableFuture<>();
         healthChecks.checkStatus().onSuccess(future::complete).onFailure(future::completeExceptionally);
         io.vertx.ext.healthchecks.CheckResult result = future.get(5, TimeUnit.SECONDS);
-        
-        // Even if we have mock checks, the default "guicedee-health" might not be there if healthCheckClasses was not empty
+
+        // Even if we have mock checks, the default "guicedee-health" might not be there if healthCheckClasses was not
+        // empty
         // In this test environment, healthCheckClasses IS NOT empty because of the Mock classes in this file.
         // So we can't easily test the "empty" case without a separate test class or cleaning up healthCheckClasses.
         // However, we can verify that the mock checks are registered with the new timeout-enabled register method.

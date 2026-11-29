@@ -32,12 +32,14 @@ import java.util.List;
  *     <li>{@link IGuicePreDestroy}: Handles cleanup during application shutdown.</li>
  * </ul>
  */
-public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGuicePostStartup<HealthPreStartup>, IGuicePreDestroy<HealthPreStartup> {
+public class HealthPreStartup
+        implements IGuicePreStartup<HealthPreStartup>,
+                IGuicePostStartup<HealthPreStartup>,
+                IGuicePreDestroy<HealthPreStartup> {
     /**
      * Creates a new health pre-startup handler.
      */
-    public HealthPreStartup() {
-    }
+    public HealthPreStartup() {}
 
     /**
      * The main aggregated health checks instance.
@@ -75,7 +77,9 @@ public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGu
             readinessChecks = HealthChecks.create(vertx);
             startupChecks = HealthChecks.create(vertx);
 
-            healthCheckClasses.addAll(Discovery.implementations(HealthCheck.class).stream().map(type -> type.asSubclass(HealthCheck.class)).toList());
+            healthCheckClasses.addAll(Discovery.implementations(HealthCheck.class).stream()
+                    .map(type -> type.asSubclass(HealthCheck.class))
+                    .toList());
         }
         return List.of(Future.succeededFuture(true));
     }
@@ -94,15 +98,19 @@ public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGu
             startupChecks.register("guicedee-startup", 2000, promise -> promise.complete(Status.OK()));
         }
 
-        return List.of(Multi.createFrom().iterable(healthCheckClasses)
-                .onItem().invoke(clazz -> {
+        return List.of(Multi.createFrom()
+                .iterable(healthCheckClasses)
+                .onItem()
+                .invoke(clazz -> {
                     HealthCheck healthCheck = IGuiceContext.get(clazz);
                     boolean liveness = clazz.isAnnotationPresent(Liveness.class);
                     boolean readiness = clazz.isAnnotationPresent(Readiness.class);
                     boolean startup = clazz.isAnnotationPresent(Startup.class);
                     boolean generic = false;
                     try {
-                        Class<? extends java.lang.annotation.Annotation> healthClass = (Class<? extends java.lang.annotation.Annotation>) Class.forName("org.eclipse.microprofile.health.Health");
+                        Class<? extends java.lang.annotation.Annotation> healthClass =
+                                (Class<? extends java.lang.annotation.Annotation>)
+                                        Class.forName("org.eclipse.microprofile.health.Health");
                         generic = clazz.isAnnotationPresent(healthClass);
                     } catch (ClassNotFoundException e) {
                         // Ignore
@@ -130,9 +138,9 @@ public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGu
                         register(healthChecks, healthCheck);
                     }
                 })
-                .collect().last()
-                .replaceWith(true)
-        );
+                .collect()
+                .last()
+                .replaceWith(true));
     }
 
     /**
@@ -148,9 +156,11 @@ public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGu
             try {
                 HealthCheckResponse response = check.call();
                 if (response.getStatus() == HealthCheckResponse.Status.UP) {
-                    promise.complete(Status.OK(new io.vertx.core.json.JsonObject(response.getData().orElse(java.util.Collections.emptyMap()))));
+                    promise.complete(Status.OK(new io.vertx.core.json.JsonObject(
+                            response.getData().orElse(java.util.Collections.emptyMap()))));
                 } else {
-                    promise.complete(Status.KO(new io.vertx.core.json.JsonObject(response.getData().orElse(java.util.Collections.emptyMap()))));
+                    promise.complete(Status.KO(new io.vertx.core.json.JsonObject(
+                            response.getData().orElse(java.util.Collections.emptyMap()))));
                 }
             } catch (Exception e) {
                 promise.fail(e);
@@ -223,27 +233,32 @@ public class HealthPreStartup implements IGuicePreStartup<HealthPreStartup>, IGu
 
                 @Override
                 public boolean enabled() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HEALTH_ENABLED", String.valueOf(annotation.enabled())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "HEALTH_ENABLED", String.valueOf(annotation.enabled())));
                 }
 
                 @Override
                 public String path() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HEALTH_PATH", annotation.path());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "HEALTH_PATH", annotation.path());
                 }
 
                 @Override
                 public String livenessPath() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HEALTH_LIVENESS_PATH", annotation.livenessPath());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "HEALTH_LIVENESS_PATH", annotation.livenessPath());
                 }
 
                 @Override
                 public String readinessPath() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HEALTH_READINESS_PATH", annotation.readinessPath());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "HEALTH_READINESS_PATH", annotation.readinessPath());
                 }
 
                 @Override
                 public String startupPath() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HEALTH_STARTUP_PATH", annotation.startupPath());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "HEALTH_STARTUP_PATH", annotation.startupPath());
                 }
             };
         }

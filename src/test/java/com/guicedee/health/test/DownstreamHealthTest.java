@@ -18,24 +18,21 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-public class DownstreamHealthTest
-{
+public class DownstreamHealthTest {
     @BeforeEach
-    void setup()
-    {
+    void setup() {
         ServiceRegistry.clear();
     }
 
     @Test
-    public void testDownstreamAllHealthy()
-    {
+    public void testDownstreamAllHealthy() {
         IGuiceContext.instance().inject();
 
         // Register mock services
-        ServiceRegistry.register(new ServiceEntry("service-a", "http://service-a:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of()));
-        ServiceRegistry.register(new ServiceEntry("service-b", "http://service-b:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "service-a", "http://service-a:8080", "/health/ready", ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "service-b", "http://service-b:8080", "/health/ready", ServiceStatus.UP, Instant.now(), Map.of()));
 
         DownstreamHealthCheck check = new DownstreamHealthCheck();
         HealthCheckResponse response = check.call();
@@ -48,14 +45,13 @@ public class DownstreamHealthTest
     }
 
     @Test
-    public void testDownstreamSomeUnhealthy()
-    {
+    public void testDownstreamSomeUnhealthy() {
         IGuiceContext.instance().inject();
 
-        ServiceRegistry.register(new ServiceEntry("service-a", "http://service-a:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of()));
-        ServiceRegistry.register(new ServiceEntry("service-b", "http://service-b:8080", "/health/ready",
-                ServiceStatus.DOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "service-a", "http://service-a:8080", "/health/ready", ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "service-b", "http://service-b:8080", "/health/ready", ServiceStatus.DOWN, Instant.now(), Map.of()));
 
         DownstreamHealthCheck check = new DownstreamHealthCheck();
         HealthCheckResponse response = check.call();
@@ -66,8 +62,7 @@ public class DownstreamHealthTest
     }
 
     @Test
-    public void testDownstreamNoServices()
-    {
+    public void testDownstreamNoServices() {
         IGuiceContext.instance().inject();
 
         DownstreamHealthCheck check = new DownstreamHealthCheck();
@@ -75,36 +70,38 @@ public class DownstreamHealthTest
 
         Assertions.assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
         Assertions.assertTrue(response.getData().isPresent());
-        Assertions.assertEquals("none registered", response.getData().get().get("services").toString());
+        Assertions.assertEquals(
+                "none registered", response.getData().get().get("services").toString());
     }
 
     @Test
-    public void testDownstreamDisabled()
-    {
+    public void testDownstreamDisabled() {
         IGuiceContext.instance().inject();
 
         System.setProperty("HEALTH_DOWNSTREAM_ENABLED", "false");
-        try
-        {
+        try {
             DownstreamHealthCheck check = new DownstreamHealthCheck();
             HealthCheckResponse response = check.call();
 
             Assertions.assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
-            Assertions.assertEquals("disabled", response.getData().get().get("status").toString());
-        }
-        finally
-        {
+            Assertions.assertEquals(
+                    "disabled", response.getData().get().get("status").toString());
+        } finally {
             System.clearProperty("HEALTH_DOWNSTREAM_ENABLED");
         }
     }
 
     @Test
-    public void testDownstreamDegradedIsHealthy()
-    {
+    public void testDownstreamDegradedIsHealthy() {
         IGuiceContext.instance().inject();
 
-        ServiceRegistry.register(new ServiceEntry("service-a", "http://service-a:8080", "/health/ready",
-                ServiceStatus.DEGRADED, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "service-a",
+                "http://service-a:8080",
+                "/health/ready",
+                ServiceStatus.DEGRADED,
+                Instant.now(),
+                Map.of()));
 
         DownstreamHealthCheck check = new DownstreamHealthCheck();
         HealthCheckResponse response = check.call();
@@ -114,13 +111,17 @@ public class DownstreamHealthTest
     }
 
     @Test
-    public void testDownstreamIntegrationWithHealthChecks() throws Exception
-    {
+    public void testDownstreamIntegrationWithHealthChecks() throws Exception {
         IGuiceContext.instance().inject();
         Thread.sleep(2000);
 
-        ServiceRegistry.register(new ServiceEntry("integration-svc", "http://integration:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "integration-svc",
+                "http://integration:8080",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
+                Map.of()));
 
         HealthChecks readiness = HealthPreStartup.getReadinessChecks();
         CompletableFuture<CheckResult> future = new CompletableFuture<>();
@@ -135,6 +136,3 @@ public class DownstreamHealthTest
         Assertions.assertTrue(found, "DownstreamHealthCheck should be registered as readiness check");
     }
 }
-
-
-

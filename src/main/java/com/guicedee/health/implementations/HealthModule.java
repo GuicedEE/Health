@@ -14,8 +14,7 @@ public class HealthModule extends AbstractModule implements IGuiceModule<HealthM
     /**
      * Creates a new health module.
      */
-    public HealthModule() {
-    }
+    public HealthModule() {}
 
     /**
      * Binds the Vert.x {@link HealthChecks} instance into the Guice context.

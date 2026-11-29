@@ -23,8 +23,7 @@ public class HealthRouterConfigurator implements VertxRouterConfigurator<HealthR
     /**
      * Creates a new health router configurator.
      */
-    public HealthRouterConfigurator() {
-    }
+    public HealthRouterConfigurator() {}
 
     /**
      * Configures the router with health check endpoints.
@@ -66,6 +65,4 @@ public class HealthRouterConfigurator implements VertxRouterConfigurator<HealthR
     public Integer sortOrder() {
         return Integer.MIN_VALUE + 60;
     }
-
-
 }
