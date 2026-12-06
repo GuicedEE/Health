@@ -8,9 +8,18 @@ import com.guicedee.client.services.lifecycle.IGuicePreStartup;
 import com.guicedee.client.services.lifecycle.IGuicePostStartup;
 import com.guicedee.health.HealthOptions;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.smallrye.mutiny.Multi;
+import com.google.inject.TypeLiteral;
+import com.google.inject.gee.InjectionPoint;
+import com.guicedee.client.services.IGuiceConfig;
+import com.guicedee.client.services.lifecycle.IGuiceConfigurator;
+import jakarta.enterprise.inject.Produces;
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.function.Supplier;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Future;
+import io.vertx.core.json.JsonObject;
 import io.vertx.ext.healthchecks.HealthChecks;
 import io.vertx.ext.healthchecks.Status;
 import org.eclipse.microprofile.health.HealthCheck;
@@ -35,6 +44,7 @@ import java.util.List;
 public class HealthPreStartup
         implements IGuicePreStartup<HealthPreStartup>,
                 IGuicePostStartup<HealthPreStartup>,
+                IGuiceConfigurator<HealthPreStartup>,
                 IGuicePreDestroy<HealthPreStartup> {
     /**
      * Creates a new health pre-startup handler.
@@ -91,56 +101,65 @@ public class HealthPreStartup
      */
     @Override
     public List<Uni<Boolean>> postLoad() {
-        if (healthCheckClasses.isEmpty()) {
-            healthChecks.register("guicedee-health", 2000, promise -> promise.complete(Status.OK()));
-            livenessChecks.register("guicedee-liveness", 2000, promise -> promise.complete(Status.OK()));
-            readinessChecks.register("guicedee-readiness", 2000, promise -> promise.complete(Status.OK()));
-            startupChecks.register("guicedee-startup", 2000, promise -> promise.complete(Status.OK()));
+        return List.of(Uni.createFrom().item(() -> {
+            for (var type : healthCheckClasses)
+                registerQualified(type, type.getName(), () -> IGuiceContext.get(type));
+
+            for (var type : Discovery.classesWithMethodAnnotation(Produces.class)) {
+                for (var method : type.getDeclaredMethods()) {
+                    if (method.isAnnotationPresent(Produces.class) && !method.isBridge()
+                            && HealthCheck.class.isAssignableFrom(method.getReturnType()))
+                        registerQualified(method, method.toGenericString(), () -> produce(method));
+                }
+            }
+            for (var type : Discovery.classesWithFieldAnnotation(Produces.class)) {
+                for (var field : type.getDeclaredFields()) {
+                    if (field.isAnnotationPresent(Produces.class) && HealthCheck.class.isAssignableFrom(field.getType()))
+                        registerQualified(field, field.toGenericString(), () -> {
+                            try {
+                                field.setAccessible(true);
+                                return (HealthCheck) field.get(Modifier.isStatic(field.getModifiers()) ? null : IGuiceContext.get(type));
+                            } catch (IllegalAccessException e) {
+                                throw new IllegalStateException("Cannot read health producer " + field, e);
+                            }
+                        });
+                }
+            }
+            return true;
+        }));
+    }
+
+    @Override
+    public IGuiceConfig<?> configure(IGuiceConfig<?> config) {
+        if (!Discovery.isSpiOnly()) config.setAnnotationScanning(true).setMethodInfo(true).setFieldInfo(true)
+                .setIgnoreClassVisibility(true).setIgnoreMethodVisibility(true).setIgnoreFieldVisibility(true);
+        return config;
+    }
+
+    private HealthCheck produce(Method method) {
+        Class<?> owner = method.getDeclaringClass();
+        var arguments = InjectionPoint.forMethod(method, TypeLiteral.get(owner)).getDependencies().stream()
+                .map(dependency -> IGuiceContext.get(dependency.getKey())).toArray();
+        try {
+            method.setAccessible(true);
+            return (HealthCheck) method.invoke(Modifier.isStatic(method.getModifiers()) ? null : IGuiceContext.get(owner), arguments);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot invoke health producer " + method, e);
         }
+    }
 
-        return List.of(Multi.createFrom()
-                .iterable(healthCheckClasses)
-                .onItem()
-                .invoke(clazz -> {
-                    HealthCheck healthCheck = IGuiceContext.get(clazz);
-                    boolean liveness = clazz.isAnnotationPresent(Liveness.class);
-                    boolean readiness = clazz.isAnnotationPresent(Readiness.class);
-                    boolean startup = clazz.isAnnotationPresent(Startup.class);
-                    boolean generic = false;
-                    try {
-                        Class<? extends java.lang.annotation.Annotation> healthClass =
-                                (Class<? extends java.lang.annotation.Annotation>)
-                                        Class.forName("org.eclipse.microprofile.health.Health");
-                        generic = clazz.isAnnotationPresent(healthClass);
-                    } catch (ClassNotFoundException e) {
-                        // Ignore
-                    }
-
-                    if (liveness) {
-                        register(livenessChecks, healthCheck);
-                        if (healthChecks != livenessChecks) {
-                            register(healthChecks, healthCheck);
-                        }
-                    }
-                    if (readiness) {
-                        register(readinessChecks, healthCheck);
-                        if (healthChecks != readinessChecks) {
-                            register(healthChecks, healthCheck);
-                        }
-                    }
-                    if (startup) {
-                        register(startupChecks, healthCheck);
-                        if (healthChecks != startupChecks) {
-                            register(healthChecks, healthCheck);
-                        }
-                    }
-                    if (generic || (!liveness && !readiness && !startup)) {
-                        register(healthChecks, healthCheck);
-                    }
-                })
-                .collect()
-                .last()
-                .replaceWith(true));
+    private void registerQualified(AnnotatedElement member, String id, Supplier<HealthCheck> provider) {
+        boolean live = member.isAnnotationPresent(Liveness.class);
+        boolean ready = member.isAnnotationPresent(Readiness.class);
+        boolean starting = member.isAnnotationPresent(Startup.class);
+        boolean legacy = java.util.Arrays.stream(member.getAnnotations())
+                .anyMatch(a -> a.annotationType().getName().equals("org.eclipse.microprofile.health.Health"));
+        if (!live && !ready && !starting && !legacy) return;
+        HealthCheck check = java.util.Objects.requireNonNull(provider.get(), "Null health check from " + id);
+        if (live) register(livenessChecks, id, check);
+        if (ready) register(readinessChecks, id, check);
+        if (starting) register(startupChecks, id, check);
+        register(healthChecks, id, check);
     }
 
     /**
@@ -149,23 +168,26 @@ public class HealthPreStartup
      * @param hc    The Vert.x health checks instance to register with.
      * @param check The MicroProfile health check to register.
      */
-    private void register(HealthChecks hc, HealthCheck check) {
-        String name = check.getClass().getName();
+    private void register(HealthChecks hc, String name, HealthCheck check) {
         hc.unregister(name);
         hc.register(name, 2000, promise -> {
             try {
-                HealthCheckResponse response = check.call();
-                if (response.getStatus() == HealthCheckResponse.Status.UP) {
-                    promise.complete(Status.OK(new io.vertx.core.json.JsonObject(
-                            response.getData().orElse(java.util.Collections.emptyMap()))));
-                } else {
-                    promise.complete(Status.KO(new io.vertx.core.json.JsonObject(
-                            response.getData().orElse(java.util.Collections.emptyMap()))));
-                }
+                promise.complete(new ResponseStatus(check.call()));
             } catch (Exception e) {
                 promise.fail(e);
             }
         });
+    }
+
+    /** Carries the per-invocation response name alongside the native Vert.x check data. */
+    static final class ResponseStatus extends Status {
+        final String name;
+
+        ResponseStatus(HealthCheckResponse response) {
+            name = response.getName();
+            setOk(response.getStatus() == HealthCheckResponse.Status.UP);
+            response.getData().ifPresent(data -> setData(new JsonObject(data)));
+        }
     }
 
     /**
@@ -270,7 +292,11 @@ public class HealthPreStartup
      */
     @Override
     public void onDestroy() {
-        // No explicit close needed for HealthChecks
+        healthCheckClasses.clear();
+        healthChecks = null;
+        livenessChecks = null;
+        readinessChecks = null;
+        startupChecks = null;
     }
 
     /**

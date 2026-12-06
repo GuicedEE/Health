@@ -4,6 +4,7 @@ import com.guicedee.client.IGuiceContext;
 import com.guicedee.health.HealthOptions;
 import com.guicedee.health.implementations.HealthPreStartup;
 import io.vertx.ext.healthchecks.HealthChecks;
+import jakarta.enterprise.inject.Produces;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.Liveness;
@@ -167,6 +168,33 @@ public class HealthIntegrationTest {
         // So we can't easily test the "empty" case without a separate test class or cleaning up healthCheckClasses.
         // However, we can verify that the mock checks are registered with the new timeout-enabled register method.
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    public void registersPrivateProducerFieldAndInjectedMethodParameter() throws Exception {
+        var context = IGuiceContext.instance();
+        context.inject();
+        context.getLoadingFinished().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+        var ready = HealthPreStartup.getReadinessChecks().checkStatus().toCompletionStage()
+                .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        var markers = ready.toJson().getJsonArray("checks").stream()
+                .map(io.vertx.core.json.JsonObject.class::cast)
+                .map(check -> check.getJsonObject("data"))
+                .filter(java.util.Objects::nonNull)
+                .map(data -> data.getString("producer"))
+                .toList();
+        Assertions.assertTrue(markers.contains("field"));
+        Assertions.assertTrue(markers.contains("parameter"));
+    }
+
+    public static class ProducedChecks {
+        @Produces @Readiness
+        private final HealthCheck field = () -> HealthCheckResponse.named("field").up().withData("producer", "field").build();
+
+        @Produces @Readiness
+        private HealthCheck method(MockReadinessCheck dependency) {
+            return () -> HealthCheckResponse.named(dependency.call().getName()).up().withData("producer", "parameter").build();
+        }
     }
 
     @Liveness

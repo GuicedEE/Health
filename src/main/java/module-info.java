@@ -16,6 +16,9 @@ module com.guicedee.health {
     requires transitive com.guicedee.guicedinjection;
     requires transitive io.vertx.healthcheck;
     requires transitive io.vertx.web;
+    requires tools.jackson.databind;
+    requires jakarta.cdi;
+    requires static io.vertx.codegen.api;
     requires transitive com.guicedee.modules.services.health;
     requires com.guicedee.vertx.web;
     requires static com.guicedee.service.registry;
@@ -35,7 +38,11 @@ module com.guicedee.health {
 
     provides com.guicedee.client.services.lifecycle.IGuiceModule with
             com.guicedee.health.implementations.HealthModule;
+    provides com.guicedee.client.services.lifecycle.IGuiceConfigurator with
+            com.guicedee.health.implementations.HealthPreStartup;
     provides com.guicedee.client.services.lifecycle.IGuicePreStartup with
+            com.guicedee.health.implementations.HealthPreStartup;
+    provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with
             com.guicedee.health.implementations.HealthPreStartup;
     provides com.guicedee.client.services.lifecycle.IGuicePostStartup with
             com.guicedee.health.implementations.HealthPreStartup;
