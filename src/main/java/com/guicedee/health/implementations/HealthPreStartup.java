@@ -105,28 +105,44 @@ public class HealthPreStartup
             for (var type : healthCheckClasses)
                 registerQualified(type, type.getName(), () -> IGuiceContext.get(type));
 
-            for (var type : Discovery.classesWithMethodAnnotation(Produces.class)) {
-                for (var method : type.getDeclaredMethods()) {
-                    if (method.isAnnotationPresent(Produces.class) && !method.isBridge()
-                            && HealthCheck.class.isAssignableFrom(method.getReturnType()))
-                        registerQualified(method, method.toGenericString(), () -> produce(method));
-                }
-            }
-            for (var type : Discovery.classesWithFieldAnnotation(Produces.class)) {
-                for (var field : type.getDeclaredFields()) {
-                    if (field.isAnnotationPresent(Produces.class) && HealthCheck.class.isAssignableFrom(field.getType()))
-                        registerQualified(field, field.toGenericString(), () -> {
-                            try {
-                                field.setAccessible(true);
-                                return (HealthCheck) field.get(Modifier.isStatic(field.getModifiers()) ? null : IGuiceContext.get(type));
-                            } catch (IllegalAccessException e) {
-                                throw new IllegalStateException("Cannot read health producer " + field, e);
-                            }
-                        });
-                }
-            }
+            if (CdiProducers.TYPE != null) registerProducers(CdiProducers.TYPE);
             return true;
         }));
+    }
+
+    private void registerProducers(Class<? extends java.lang.annotation.Annotation> annotation) {
+        for (var type : Discovery.classesWithMethodAnnotation(annotation)) {
+            for (var method : type.getDeclaredMethods()) {
+                if (method.isAnnotationPresent(annotation) && !method.isBridge()
+                        && HealthCheck.class.isAssignableFrom(method.getReturnType()))
+                    registerQualified(method, method.toGenericString(), () -> produce(method));
+            }
+        }
+        for (var type : Discovery.classesWithFieldAnnotation(annotation)) {
+            for (var field : type.getDeclaredFields()) {
+                if (field.isAnnotationPresent(annotation) && HealthCheck.class.isAssignableFrom(field.getType()))
+                    registerQualified(field, field.toGenericString(), () -> {
+                        try {
+                            field.setAccessible(true);
+                            return (HealthCheck) field.get(Modifier.isStatic(field.getModifiers()) ? null : IGuiceContext.get(type));
+                        } catch (IllegalAccessException e) {
+                            throw new IllegalStateException("Cannot read health producer " + field, e);
+                        }
+                    });
+            }
+        }
+    }
+
+    private static final class CdiProducers {
+        private static final Class<? extends java.lang.annotation.Annotation> TYPE = load();
+
+        private static Class<? extends java.lang.annotation.Annotation> load() {
+            try {
+                return Produces.class;
+            } catch (NoClassDefFoundError absent) {
+                return null;
+            }
+        }
     }
 
     @Override

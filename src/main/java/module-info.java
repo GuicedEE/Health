@@ -17,7 +17,7 @@ module com.guicedee.health {
     requires transitive io.vertx.healthcheck;
     requires transitive io.vertx.web;
     requires tools.jackson.databind;
-    requires jakarta.cdi;
+    requires static jakarta.cdi;
     requires static io.vertx.codegen.api;
     requires transitive com.guicedee.modules.services.health;
     requires com.guicedee.vertx.web;
