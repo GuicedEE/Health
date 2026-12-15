@@ -26,7 +26,9 @@ public class HealthRouterConfigurator implements VertxRouterConfigurator<HealthR
     /**
      * Creates a new health router configurator.
      */
-    public HealthRouterConfigurator() {}
+    public HealthRouterConfigurator() {
+        // Route configuration is applied when a router is supplied to builder.
+    }
 
     /**
      * Configures the router with health check endpoints.

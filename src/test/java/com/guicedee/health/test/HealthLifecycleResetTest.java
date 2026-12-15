@@ -15,6 +15,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -77,6 +81,48 @@ class HealthLifecycleResetTest {
         }
         // After destroy the static registries are dropped; the old instances are not reused by a later start.
         assertEquals(3, seen.size());
+    }
+
+    @Test
+    void concurrentFirstAccessSharesOneSetOfRegistries() throws Exception {
+        previous = System.getProperty(KEY);
+        IGuiceContext.instance().destroy();
+        System.setProperty(KEY, "concurrent");
+        start();
+
+        // Reset the health hook while retaining a running Vert.x for the concurrent callers.
+        var hook = new HealthPreStartup();
+        int readers = 8;
+        try (var executor = Executors.newFixedThreadPool(readers)) {
+            for (int generation = 0; generation < 20; generation++) {
+                hook.onDestroy();
+                assertConcurrentLookups(executor, readers);
+            }
+        }
+        hook.postLoad().getFirst().subscribeAsCompletionStage().get(5, TimeUnit.SECONDS);
+        assertRegisteredOnceEverywhere("concurrent");
+    }
+
+    private static void assertConcurrentLookups(ExecutorService executor, int readers) throws Exception {
+        var ready = new CountDownLatch(readers);
+        var begin = new CountDownLatch(1);
+        var lookups = new ArrayList<Future<List<HealthChecks>>>();
+        for (int i = 0; i < readers; i++) {
+            lookups.add(executor.submit(() -> {
+                ready.countDown();
+                assertTrue(begin.await(5, TimeUnit.SECONDS));
+                return List.of(HealthPreStartup.getHealthChecks(), HealthPreStartup.getLivenessChecks(),
+                        HealthPreStartup.getReadinessChecks(), HealthPreStartup.getStartupChecks());
+            }));
+        }
+        boolean allReady = ready.await(5, TimeUnit.SECONDS);
+        begin.countDown();
+        assertTrue(allReady);
+        var registries = lookups.getFirst().get(5, TimeUnit.SECONDS);
+        assertEquals(4, registries.stream().distinct().count());
+        for (var lookup : lookups) {
+            assertEquals(registries, lookup.get(5, TimeUnit.SECONDS));
+        }
     }
 
     @Liveness

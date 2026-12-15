@@ -22,6 +22,17 @@ import java.util.concurrent.TimeoutException;
 public class HealthIntegrationTest {
 
     @Test
+    void responseBuildersStartDownWithIndependentData() {
+        var first = HealthCheckResponse.named("first").up().withData("ready", true).build();
+        var second = HealthCheckResponse.named("second").build();
+
+        Assertions.assertEquals(HealthCheckResponse.Status.UP, first.getStatus());
+        Assertions.assertEquals(Boolean.TRUE, first.getData().orElseThrow().get("ready"));
+        Assertions.assertEquals(HealthCheckResponse.Status.DOWN, second.getStatus());
+        Assertions.assertTrue(second.getData().isEmpty());
+    }
+
+    @Test
     public void testHealthCheckRegistration() throws InterruptedException, ExecutionException, TimeoutException {
         IGuiceContext.instance().inject();
 

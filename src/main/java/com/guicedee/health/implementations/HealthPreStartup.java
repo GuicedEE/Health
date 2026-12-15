@@ -14,6 +14,7 @@ import com.guicedee.client.services.IGuiceConfig;
 import com.guicedee.client.services.lifecycle.IGuiceConfigurator;
 import jakarta.enterprise.inject.Produces;
 import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.function.Supplier;
@@ -28,7 +29,6 @@ import org.eclipse.microprofile.health.Liveness;
 import org.eclipse.microprofile.health.Readiness;
 import org.eclipse.microprofile.health.Startup;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -49,29 +49,14 @@ public class HealthPreStartup
     /**
      * Creates a new health pre-startup handler.
      */
-    public HealthPreStartup() {}
+    public HealthPreStartup() {
+        // ServiceLoader creates separate hooks, which share the current health lifecycle.
+    }
 
-    /**
-     * The main aggregated health checks instance.
-     */
-    private static HealthChecks healthChecks;
-    /**
-     * The liveness health checks instance.
-     */
-    private static HealthChecks livenessChecks;
-    /**
-     * The readiness health checks instance.
-     */
-    private static HealthChecks readinessChecks;
-    /**
-     * The startup health checks instance.
-     */
-    private static HealthChecks startupChecks;
+    private static Lifecycle lifecycle;
 
-    /**
-     * List of discovered health check classes.
-     */
-    private static final List<Class<? extends HealthCheck>> healthCheckClasses = new ArrayList<>();
+    private record Lifecycle(HealthChecks aggregate, HealthChecks liveness, HealthChecks readiness,
+                             HealthChecks startup, List<Class<? extends HealthCheck>> checkClasses) {}
 
     /**
      * Initializes Vert.x health check instances and discovers health check implementations.
@@ -80,18 +65,20 @@ public class HealthPreStartup
      */
     @Override
     public List<Future<Boolean>> onStartup() {
-        if (healthChecks == null) {
-            var vertx = VertXPreStartup.getVertx();
-            healthChecks = HealthChecks.create(vertx);
-            livenessChecks = HealthChecks.create(vertx);
-            readinessChecks = HealthChecks.create(vertx);
-            startupChecks = HealthChecks.create(vertx);
-
-            healthCheckClasses.addAll(Discovery.implementations(HealthCheck.class).stream()
-                    .map(type -> type.asSubclass(HealthCheck.class))
-                    .toList());
-        }
+        currentLifecycle();
         return List.of(Future.succeededFuture(true));
+    }
+
+    private static synchronized Lifecycle currentLifecycle() {
+        if (lifecycle == null) {
+            var vertx = VertXPreStartup.getVertx();
+            var checkClasses = Discovery.implementations(HealthCheck.class).stream()
+                    .<Class<? extends HealthCheck>>map(type -> type.asSubclass(HealthCheck.class))
+                    .toList();
+            lifecycle = new Lifecycle(HealthChecks.create(vertx), HealthChecks.create(vertx),
+                    HealthChecks.create(vertx), HealthChecks.create(vertx), checkClasses);
+        }
+        return lifecycle;
     }
 
     /**
@@ -102,33 +89,33 @@ public class HealthPreStartup
     @Override
     public List<Uni<Boolean>> postLoad() {
         return List.of(Uni.createFrom().item(() -> {
-            for (var type : healthCheckClasses)
-                registerQualified(type, type.getName(), () -> IGuiceContext.get(type));
+            Lifecycle current = currentLifecycle();
+            for (var type : current.checkClasses())
+                registerQualified(current, type, type.getName(), () -> IGuiceContext.get(type));
 
-            if (CdiProducers.TYPE != null) registerProducers(CdiProducers.TYPE);
+            if (CdiProducers.TYPE != null) {
+                registerProducerMethods(current, CdiProducers.TYPE);
+                registerProducerFields(current, CdiProducers.TYPE);
+            }
             return true;
         }));
     }
 
-    private void registerProducers(Class<? extends java.lang.annotation.Annotation> annotation) {
+    private void registerProducerMethods(Lifecycle current, Class<? extends java.lang.annotation.Annotation> annotation) {
         for (var type : Discovery.classesWithMethodAnnotation(annotation)) {
             for (var method : type.getDeclaredMethods()) {
                 if (method.isAnnotationPresent(annotation) && !method.isBridge()
                         && HealthCheck.class.isAssignableFrom(method.getReturnType()))
-                    registerQualified(method, method.toGenericString(), () -> produce(method));
+                    registerQualified(current, method, method.toGenericString(), () -> produce(method));
             }
         }
+    }
+
+    private void registerProducerFields(Lifecycle current, Class<? extends java.lang.annotation.Annotation> annotation) {
         for (var type : Discovery.classesWithFieldAnnotation(annotation)) {
             for (var field : type.getDeclaredFields()) {
                 if (field.isAnnotationPresent(annotation) && HealthCheck.class.isAssignableFrom(field.getType()))
-                    registerQualified(field, field.toGenericString(), () -> {
-                        try {
-                            field.setAccessible(true);
-                            return (HealthCheck) field.get(Modifier.isStatic(field.getModifiers()) ? null : IGuiceContext.get(type));
-                        } catch (IllegalAccessException e) {
-                            throw new IllegalStateException("Cannot read health producer " + field, e);
-                        }
-                    });
+                    registerQualified(current, field, field.toGenericString(), () -> produce(field));
             }
         }
     }
@@ -164,7 +151,17 @@ public class HealthPreStartup
         }
     }
 
-    private void registerQualified(AnnotatedElement member, String id, Supplier<HealthCheck> provider) {
+    private HealthCheck produce(Field field) {
+        try {
+            field.setAccessible(true);
+            Object owner = Modifier.isStatic(field.getModifiers()) ? null : IGuiceContext.get(field.getDeclaringClass());
+            return (HealthCheck) field.get(owner);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("Cannot read health producer " + field, e);
+        }
+    }
+
+    private void registerQualified(Lifecycle current, AnnotatedElement member, String id, Supplier<HealthCheck> provider) {
         boolean live = member.isAnnotationPresent(Liveness.class);
         boolean ready = member.isAnnotationPresent(Readiness.class);
         boolean starting = member.isAnnotationPresent(Startup.class);
@@ -172,10 +169,10 @@ public class HealthPreStartup
                 .anyMatch(a -> a.annotationType().getName().equals("org.eclipse.microprofile.health.Health"));
         if (!live && !ready && !starting && !legacy) return;
         HealthCheck check = java.util.Objects.requireNonNull(provider.get(), "Null health check from " + id);
-        if (live) register(livenessChecks, id, check);
-        if (ready) register(readinessChecks, id, check);
-        if (starting) register(startupChecks, id, check);
-        register(healthChecks, id, check);
+        if (live) register(current.liveness(), id, check);
+        if (ready) register(current.readiness(), id, check);
+        if (starting) register(current.startup(), id, check);
+        register(current.aggregate(), id, check);
     }
 
     /**
@@ -212,10 +209,7 @@ public class HealthPreStartup
      * @return The HealthChecks instance.
      */
     public static HealthChecks getHealthChecks() {
-        if (healthChecks == null) {
-            new HealthPreStartup().onStartup();
-        }
-        return healthChecks;
+        return currentLifecycle().aggregate();
     }
 
     /**
@@ -224,10 +218,7 @@ public class HealthPreStartup
      * @return The liveness HealthChecks instance.
      */
     public static HealthChecks getLivenessChecks() {
-        if (livenessChecks == null) {
-            new HealthPreStartup().onStartup();
-        }
-        return livenessChecks;
+        return currentLifecycle().liveness();
     }
 
     /**
@@ -236,10 +227,7 @@ public class HealthPreStartup
      * @return The readiness HealthChecks instance.
      */
     public static HealthChecks getReadinessChecks() {
-        if (readinessChecks == null) {
-            new HealthPreStartup().onStartup();
-        }
-        return readinessChecks;
+        return currentLifecycle().readiness();
     }
 
     /**
@@ -248,10 +236,7 @@ public class HealthPreStartup
      * @return The startup HealthChecks instance.
      */
     public static HealthChecks getStartupChecks() {
-        if (startupChecks == null) {
-            new HealthPreStartup().onStartup();
-        }
-        return startupChecks;
+        return currentLifecycle().startup();
     }
 
     /**
@@ -308,11 +293,11 @@ public class HealthPreStartup
      */
     @Override
     public void onDestroy() {
-        healthCheckClasses.clear();
-        healthChecks = null;
-        livenessChecks = null;
-        readinessChecks = null;
-        startupChecks = null;
+        resetLifecycle();
+    }
+
+    private static synchronized void resetLifecycle() {
+        lifecycle = null;
     }
 
     /**

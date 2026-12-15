@@ -19,7 +19,9 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
     /**
      * Creates a new {@link GuicedHealthCheckResponseProvider}.
      */
-    public GuicedHealthCheckResponseProvider() {}
+    public GuicedHealthCheckResponseProvider() {
+        // The service provider has no state outside the builders it creates.
+    }
 
     /**
      * Creates a new instance of {@link GuicedHealthCheckResponseBuilder}.
@@ -42,16 +44,19 @@ public class GuicedHealthCheckResponseProvider implements HealthCheckResponsePro
         /**
          * The status of the health check, defaults to {@link HealthCheckResponse.Status#DOWN}.
          */
-        private HealthCheckResponse.Status status = HealthCheckResponse.Status.DOWN;
+        private HealthCheckResponse.Status status;
         /**
          * Optional metadata associated with the health check.
          */
-        private Map<String, Object> data = new HashMap<>();
+        private final Map<String, Object> data;
 
         /**
          * Creates a new {@link GuicedHealthCheckResponseBuilder}.
          */
-        public GuicedHealthCheckResponseBuilder() {}
+        public GuicedHealthCheckResponseBuilder() {
+            status = HealthCheckResponse.Status.DOWN;
+            data = new HashMap<>();
+        }
 
         /**
          * {@inheritDoc}
