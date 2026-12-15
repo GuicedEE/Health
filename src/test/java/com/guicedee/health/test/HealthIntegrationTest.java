@@ -114,6 +114,7 @@ public class HealthIntegrationTest {
         IGuiceContext.instance().inject();
         HealthOptions options = HealthPreStartup.getOptions();
         Assertions.assertNotNull(options);
+        Assertions.assertEquals(HealthOptions.class, options.annotationType());
         // Defaults
         Assertions.assertEquals("/health", options.path());
         Assertions.assertEquals("/health/live", options.livenessPath());

@@ -4,6 +4,7 @@ open module guiced.health.test {
     requires org.junit.jupiter.api;
     requires static lombok;
     requires jakarta.cdi;
+    requires java.net.http;
     requires io.vertx.core;
     requires io.vertx.healthcheck;
     requires transitive com.guicedee.modules.services.health;
