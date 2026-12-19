@@ -25,10 +25,7 @@ public class DownstreamHealthCheck implements HealthCheck {
         HealthCheckResponseBuilder builder = HealthCheckResponse.named("downstream-services");
 
         // Check if enabled
-        String enabled = System.getenv(ENV_ENABLED);
-        if (enabled == null) {
-            enabled = System.getProperty(ENV_ENABLED, "true");
-        }
+        String enabled = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(ENV_ENABLED, "true");
         if (!"true".equalsIgnoreCase(enabled)) {
             return builder.up().withData("status", "disabled").build();
         }
